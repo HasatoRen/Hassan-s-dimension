@@ -12,6 +12,7 @@ import Homeinfo from "../components/Homeinfo";
 const Home = () => {
   const [currentStage, setCurrentStage] = useState(1);
   const [isRotating, setisRotating] = useState(false);
+  const [isSnapping, setIsSnapping] = useState(false)
   // for adjusting island for screen size
   const adjustIslandForScreenSize = () => {
     let screenScale = null;
@@ -78,10 +79,12 @@ const Home = () => {
             setisRotating={setisRotating}
             setCurrentStage={setCurrentStage}
             currentStage={currentStage}
+            isSnapping={isSnapping}
+            setIsSnapping={setIsSnapping}
           />
 
           <Plane
-            isRotating={isRotating}
+            isRotating={isRotating || isSnapping}
             scale={planeScale}
             position={planePositon}
             rotation={[0, 20, 0]}

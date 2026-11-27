@@ -10,9 +10,6 @@ const Plane = ({ isRotating, ...props }) => {
 
   useEffect(() => {
     const animation = actions["Take 001"];
-    if (!animation) {
-      console.log("actions not found error",actions)
-    }
     if (isRotating) {
       animation.play();
     } else {
