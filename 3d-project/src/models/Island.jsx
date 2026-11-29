@@ -7,6 +7,7 @@ Title: Fox's islands
 */
 
 import { useRef, useEffect } from "react";
+import { MathUtils } from "three";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { ReactThreeFiber } from "@react-three/fiber";
@@ -14,21 +15,47 @@ import { a } from "@react-spring/three";
 
 import islandScene from "../assets/3d/island.glb";
 
-const Island = ({ isRotating, setisRotating, setCurrentStage, ...props }) => {
+const Island = ({
+  isRotating,
+  setisRotating,
+  currentStage,
+  setCurrentStage,
+  isSnapping,
+  setIsSnapping,
+  ...props
+}) => {
   const islandRef = useRef();
-  //using three js renderer and viewport
-  const { gl, viewport } = useThree();
-  const { nodes, materials } = useGLTF(islandScene);
   //use a ref for the Last mouse x position
   const lastX = useRef(0);
   //use a ref for the rotation speed
   const rotationSpeed = useRef(0);
+  // for making the animation smooth it will remeber the last key pressed and use its momentum
+  const lastDirection = useRef(0);
+  //it will store the angles island need to reach
+  const targetRotation = useRef(null);
+  //checkk the stage we are travelling toward
+  const targetStage = useRef(null);
+  //it will prevents automatic checkpoint when the website loads
+  const hasInteracted = useRef(null);
+  //to stop triggering the same checkpoint to be triggered the snapping again
+  const checkpointTriggered = useRef(false);
+
+  //these are the stagepoint where the snapping will happen
+  const checkpoints = [
+    { stage: 1, min: 4.25, max: 4.75, target: 4.5 },
+    { stage: 2, min: 2.4, max: 2.6, target: 2.5 },
+    { stage: 3, min: 0.85, max: 1.3, target: 1.075 },
+    { stage: 4, min: 5.45, max: 5.85, target: 5.65 },
+  ];
+
+  //using three js renderer and viewport
+  const { gl, viewport } = useThree();
+  const { nodes, materials } = useGLTF(islandScene);
 
   const keys = useRef({
     left: false,
     right: false,
   });
-  const lastDirection = useRef(0); // for making the animation smooth it will remeber the last key pressed and use its momentum
   //making a damping factor so the rotation slow down smoothly
   const dampingFactor = 0.95;
 
@@ -36,7 +63,11 @@ const Island = ({ isRotating, setisRotating, setCurrentStage, ...props }) => {
   const handlePointerDown = (e) => {
     e.stopPropagation();
     e.preventDefault();
+
+    hasInteracted.current = true;
+
     setisRotating(true);
+    setCurrentStage(null);
     //checking if it is the touch event or mouse event
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     //storing the cuurent last position in the clientx position for reference
@@ -94,7 +125,10 @@ const Island = ({ isRotating, setisRotating, setCurrentStage, ...props }) => {
         keys.current.left = true;
         lastDirection.current = 1;
 
+        hasInteracted.current = true;
+
         setisRotating(true);
+        setCurrentStage(null);
       }
       if (e.key === "ArrowRight") {
         e.preventDefault();
@@ -102,7 +136,10 @@ const Island = ({ isRotating, setisRotating, setCurrentStage, ...props }) => {
         keys.current.right = true;
         lastDirection.current = -1;
 
+        hasInteracted.current = true;
+
         setisRotating(true);
+        setCurrentStage(null);
       }
     };
 
@@ -166,6 +203,38 @@ const Island = ({ isRotating, setisRotating, setCurrentStage, ...props }) => {
     //determining the direction of island
     const direction = keys.current.left ? 1 : keys.current.right ? -1 : 0;
 
+    //if it is snapping so it will smoothly move toward the target angle
+    if (isSnapping && targetRotation.current != null) {
+      //getting the island current rotation
+      const currentRotation = islandRef.current.rotation.y;
+
+      //smoothly move the island toward the target rotation
+      islandRef.current.rotation.y = MathUtils.damp(
+        currentRotation,
+        targetRotation.current,
+        5,
+        delta,
+      );
+
+      //we will check whether we have reached the target
+      if (
+        Math.abs(targetRotation.current - islandRef.current.rotation.y) < 0.005
+      ) {
+        //set the exact target roataion
+        islandRef.current.rotation.y = targetRotation.current;
+
+        //when we reach to the stage point reveal the content
+        setCurrentStage(targetStage.current);
+
+        //stop the snapping
+        setIsSnapping(false);
+        //reset the target values
+        targetStage.current = null;
+        targetRotation.current = null;
+      }
+      return;
+    }
+
     //if the arrow key is being pressed
     if (direction != 0) {
       islandRef.current.rotation.y += direction * 0.75 * delta;
@@ -181,47 +250,49 @@ const Island = ({ isRotating, setisRotating, setCurrentStage, ...props }) => {
       }
       //storing the current rotation speed in island ref and to make it consistent on all devices
       islandRef.current.rotation.y += rotationSpeed.current * delta * 60;
-    } 
-    
-    if (isRotating || direction != 0) {
-      //when rotating, detemine the current stage based on island orientation which is showing by island ref
-      const rotation = islandRef.current.rotation.y;
-      /**
-       * Normalize the rotation value to ensure it stays within the range [0, 2 * Math.PI].
-       * The goal is to ensure that the rotation value remains within a specific range to
-       * prevent potential issues with very large or negative rotation values.
-       *  Here's a step-by-step explanation of what this code does:
-       *  1. rotation % (2 * Math.PI) calculates the remainder of the rotation value when divided
-       *     by 2 * Math.PI. This essentially wraps the rotation value around once it reaches a
-       *     full circle (360 degrees) so that it stays within the range of 0 to 2 * Math.PI.
-       *  2. (rotation % (2 * Math.PI)) + 2 * Math.PI adds 2 * Math.PI to the result from step 1.
-       *     This is done to ensure that the value remains positive and within the range of
-       *     0 to 2 * Math.PI even if it was negative after the modulo operation in step 1.
-       *  3. Finally, ((rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) applies another
-       *     modulo operation to the value obtained in step 2. This step guarantees that the value
-       *     always stays within the range of 0 to 2 * Math.PI, which is equivalent to a full
-       *     circle in radians.
-       */
-      const normalizedRotation =
-        ((rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    }
 
-      // Set the current stage based on the island's orientation
-      switch (true) {
-        case normalizedRotation >= 5.45 && normalizedRotation <= 5.85:
-          setCurrentStage(4);
-          break;
-        case normalizedRotation >= 0.85 && normalizedRotation <= 1.3:
-          setCurrentStage(3);
-          break;
-        case normalizedRotation >= 2.4 && normalizedRotation <= 2.6:
-          setCurrentStage(2);
-          break;
-        case normalizedRotation >= 4.25 && normalizedRotation <= 4.75:
-          setCurrentStage(1);
-          break;
-        default:
-          setCurrentStage(null);
-      }
+    const rotation = islandRef.current.rotation.y;
+
+    const normalizedRotation =
+      ((rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+
+    //so checkpoint can be detect
+    // so when we are rotating it can detect if it is less than the maximum point of the stage and greater than the minimum point of the stage
+    const checkpoint = checkpoints.find(
+      (point) =>
+        normalizedRotation >= point.min && normalizedRotation <= point.max,
+    );
+    if (!checkpoint) {
+      checkpointTriggered.current = false;
+    }
+
+    if (
+      checkpoint && //run when the island is inside the checkpoint
+      !checkpointTriggered.current && //checpoint dont trigger again
+      hasInteracted.current && //dont aoutomatically snap when the website load for the first time
+      !isRotating && // user has stopped rotaing the island
+      direction === 0 // neither arrow keys are pressed
+    ) {
+      const difference = Math.atan2(
+        Math.sin(checkpoint.target - normalizedRotation),
+        Math.cos(checkpoint.target - normalizedRotation),
+      );
+
+      //so it will always follow the shortest distance for snapping
+      targetRotation.current = rotation + difference;
+      targetStage.current = checkpoint.stage;
+
+      //then triggered the checkpoint
+      checkpointTriggered.current = true;
+
+      //then reset the value
+      rotationSpeed.current = 0;
+      keys.current.left = false;
+      keys.current.right = false;
+
+      setisRotating(false);
+      setIsSnapping(true);
     }
   });
 
