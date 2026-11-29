@@ -1,12 +1,12 @@
 import { Route, BrowserRouter as Router, Routes } from "react-router-dom";
 import {Home, Contact, About, Projects} from "./pages";
-import Navbar from "./components/navbar";
+import Navbar from "./components/Navbar";
 
 //Creating the App Component.
 
 const App = () => {
   return (
-    <main className = "bg-slate-300/20 h-screen">
+    <main className = "bg-slate-300/20">
       <Router>       
         <Navbar />
         <Routes>

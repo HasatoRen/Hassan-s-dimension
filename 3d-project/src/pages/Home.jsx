@@ -2,17 +2,16 @@ import { Suspense, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import Loader from "../components/Loader";
 
-import Island from "../models/island";
-import Sky from "../models/sky";
-import Bird from "../models/bird";
+import Island from "../models/Island";
+import Sky from "../models/Sky";
+import Bird from "../models/Bird";
 import Plane from "../models/Plane";
 
-import Homeinfo from "../components/Homeinfo";
+import HomeInfo from "../components/HomeInfo";
 
 const Home = () => {
   const [currentStage, setCurrentStage] = useState(1);
   const [isRotating, setisRotating] = useState(false);
-  const [isSnapping, setIsSnapping] = useState(false)
   // for adjusting island for screen size
   const adjustIslandForScreenSize = () => {
     let screenScale = null;
@@ -51,7 +50,7 @@ const Home = () => {
   return (
     <section className="w-full h-screen relative">
       <div className="absolute top-28 left-0 right-0 z-10 flex items-center justify-center">
-        {currentStage && <Homeinfo currentStage={currentStage} />}
+        {currentStage && <HomeInfo currentStage={currentStage} />}
       </div>
 
       <Canvas
@@ -79,12 +78,10 @@ const Home = () => {
             setisRotating={setisRotating}
             setCurrentStage={setCurrentStage}
             currentStage={currentStage}
-            isSnapping={isSnapping}
-            setIsSnapping={setIsSnapping}
           />
 
           <Plane
-            isRotating={isRotating || isSnapping}
+            isRotating={isRotating}
             scale={planeScale}
             position={planePositon}
             rotation={[0, 20, 0]}

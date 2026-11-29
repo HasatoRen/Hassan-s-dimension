@@ -6,293 +6,160 @@ Source: https://sketchfab.com/3d-models/foxs-islands-163b68e09fcc47618450150be77
 Title: Fox's islands
 */
 
-import { useRef, useEffect } from "react";
-import { MathUtils } from "three";
+import { useEffect, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { ReactThreeFiber } from "@react-three/fiber";
 import { a } from "@react-spring/three";
 
 import islandScene from "../assets/3d/island.glb";
+
+const keyboardRotationSpeed = 0.0125;
+const dampingFactor = 0.95;
+const stages = [
+  { stage: 1, min: 4.25, max: 4.75 },
+  { stage: 2, min: 2.4, max: 2.6 },
+  { stage: 3, min: 0.85, max: 1.3 },
+  { stage: 4, min: 5.45, max: 5.85 },
+];
 
 const Island = ({
   isRotating,
   setisRotating,
   currentStage,
   setCurrentStage,
-  isSnapping,
-  setIsSnapping,
   ...props
 }) => {
   const islandRef = useRef();
-  //use a ref for the Last mouse x position
   const lastX = useRef(0);
-  //use a ref for the rotation speed
   const rotationSpeed = useRef(0);
-  // for making the animation smooth it will remeber the last key pressed and use its momentum
   const lastDirection = useRef(0);
-  //it will store the angles island need to reach
-  const targetRotation = useRef(null);
-  //checkk the stage we are travelling toward
-  const targetStage = useRef(null);
-  //it will prevents automatic checkpoint when the website loads
-  const hasInteracted = useRef(null);
-  //to stop triggering the same checkpoint to be triggered the snapping again
-  const checkpointTriggered = useRef(false);
-
-  //these are the stagepoint where the snapping will happen
-  const checkpoints = [
-    { stage: 1, min: 4.25, max: 4.75, target: 4.5 },
-    { stage: 2, min: 2.4, max: 2.6, target: 2.5 },
-    { stage: 3, min: 0.85, max: 1.3, target: 1.075 },
-    { stage: 4, min: 5.45, max: 5.85, target: 5.65 },
-  ];
-
-  //using three js renderer and viewport
+  const isDragging = useRef(false);
+  const keys = useRef({ left: false, right: false });
   const { gl, viewport } = useThree();
   const { nodes, materials } = useGLTF(islandScene);
 
-  const keys = useRef({
-    left: false,
-    right: false,
-  });
-  //making a damping factor so the rotation slow down smoothly
-  const dampingFactor = 0.95;
-
-  //handle pointer (mouse or touch) down event
-  const handlePointerDown = (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-
-    hasInteracted.current = true;
-
-    setisRotating(true);
-    setCurrentStage(null);
-    //checking if it is the touch event or mouse event
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    //storing the cuurent last position in the clientx position for reference
-    lastX.current = clientX;
-  };
-  //handle pointer (mouse or touch) Up event
-  const handlePointerUp = (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    setisRotating(false);
-  };
-  //handle pointer (mouse or touch) Move event
-  const handlePointerMove = (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    // checking if it is rotating
-    if (isRotating) {
-      //if is rotating calculating the change in clientx position
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      //calculate the change in the last position of mouse cursor or touch input in x axis relative to the viewport width
-      const delta = (clientX - lastX.current) / viewport.width;
-      // updating the island position based on the mouse touch or cursor movement
-      islandRef.current.rotation.y += delta * 0.01 * Math.PI;
-      //updating the reference for the clientx on the last x position
-      lastX.current = clientX;
-      //updating the roatation speed
-      rotationSpeed.current = delta * 0.01 * Math.PI;
-    }
-  };
-  // //handle keydown event
-  // const handleKeyDown = (e) => {
-  //   if (e.key === "ArrowLeft") {
-  //     if (!isRotating) setisRotating(true);
-  //     islandRef.current.rotation.y += 0.01 * Math.PI;
-  //     rotationSpeed.current = 0.0125;
-  //   } else if (e.key === "ArrowRight") {
-  //     if (!isRotating) setisRotating(true);
-  //     islandRef.current.rotation.y -= 0.01 * Math.PI;
-  //     rotationSpeed.current = -0.0125;
-  //   }
-  // };
-  // //handle key up event
-  // const handleKeyUp = (e) => {
-  //   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-  //     setisRotating(false);
-  //   }
-  // };
-
   useEffect(() => {
-    //it will run when a keyboard key is pressed
-    const handleKeyDown = (e) => {
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
+    const canvas = gl.domElement;
 
-        keys.current.left = true;
-        lastDirection.current = 1;
+    const isTypingTarget = (target) =>
+      target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
-        hasInteracted.current = true;
+    const handlePointerDown = (event) => {
+      event.preventDefault();
+      isDragging.current = true;
+      lastX.current = event.clientX;
+      rotationSpeed.current = 0;
+      setCurrentStage(null);
+      setisRotating(true);
+      canvas.setPointerCapture?.(event.pointerId);
+    };
 
-        setisRotating(true);
-        setCurrentStage(null);
-      }
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
+    const handlePointerMove = (event) => {
+      if (!isDragging.current || !islandRef.current) return;
 
-        keys.current.right = true;
-        lastDirection.current = -1;
+      event.preventDefault();
+      const delta = (event.clientX - lastX.current) / viewport.width;
+      const movement = delta * 0.01 * Math.PI;
+      islandRef.current.rotation.y += movement;
+      rotationSpeed.current = movement;
+      lastX.current = event.clientX;
+    };
 
-        hasInteracted.current = true;
+    const handlePointerUp = (event) => {
+      if (!isDragging.current) return;
 
-        setisRotating(true);
-        setCurrentStage(null);
+      isDragging.current = false;
+      setisRotating(keys.current.left || keys.current.right);
+      if (canvas.hasPointerCapture?.(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
       }
     };
 
-    //it will run when the key is released
-    const handleKeyUp = (e) => {
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
+    const handleKeyDown = (event) => {
+      if (isTypingTarget(event.target)) return;
 
-        keys.current.left = false;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        keys.current[event.key === "ArrowLeft" ? "left" : "right"] = true;
+        lastDirection.current = event.key === "ArrowLeft" ? 1 : -1;
+        rotationSpeed.current = 0;
+        setCurrentStage(null);
+        setisRotating(true);
       }
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
+    };
 
-        keys.current.right = false;
-      }
+    const handleKeyUp = (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
 
-      //only stop the rotaion when both key is released
+      event.preventDefault();
+      keys.current[event.key === "ArrowLeft" ? "left" : "right"] = false;
+
       if (keys.current.left) {
         lastDirection.current = 1;
       } else if (keys.current.right) {
         lastDirection.current = -1;
-      } else {
-        rotationSpeed.current = lastDirection.current * 0.0125;
+      } else if (!isDragging.current) {
+        rotationSpeed.current = lastDirection.current * keyboardRotationSpeed;
         setisRotating(false);
       }
     };
 
-    //now if the browser lose the focus meaning the user is on the other tab so the keys dont have to work
     const handleBlur = () => {
       keys.current.left = false;
       keys.current.right = false;
-
       rotationSpeed.current = 0;
-      setisRotating(false);
+      setisRotating(isDragging.current);
     };
 
-    // Add Event Listeners for pointers and keyboard events
-    const canvas = gl.domElement;
-    canvas.addEventListener("pointerup", handlePointerUp);
     canvas.addEventListener("pointerdown", handlePointerDown);
     canvas.addEventListener("pointermove", handlePointerMove);
+    canvas.addEventListener("pointerup", handlePointerUp);
+    canvas.addEventListener("pointercancel", handlePointerUp);
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("keyup", handleKeyUp);
-
     window.addEventListener("blur", handleBlur);
 
     return () => {
-      // Remove Event Listeners when components Unmount
       canvas.removeEventListener("pointerdown", handlePointerDown);
-      canvas.removeEventListener("pointerup", handlePointerUp);
       canvas.removeEventListener("pointermove", handlePointerMove);
+      canvas.removeEventListener("pointerup", handlePointerUp);
+      canvas.removeEventListener("pointercancel", handlePointerUp);
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("keyup", handleKeyUp);
-
       window.removeEventListener("blur", handleBlur);
     };
-  }, [gl, handlePointerDown, handlePointerMove, handlePointerUp]);
+  }, [gl, setCurrentStage, setisRotating, viewport.width]);
 
-  // this function is used for each frame update
   useFrame((_, delta) => {
-    //determining the direction of island
-    const direction = keys.current.left ? 1 : keys.current.right ? -1 : 0;
+    if (!islandRef.current) return;
 
-    //if it is snapping so it will smoothly move toward the target angle
-    if (isSnapping && targetRotation.current != null) {
-      //getting the island current rotation
-      const currentRotation = islandRef.current.rotation.y;
+    const direction = Number(keys.current.left) - Number(keys.current.right);
 
-      //smoothly move the island toward the target rotation
-      islandRef.current.rotation.y = MathUtils.damp(
-        currentRotation,
-        targetRotation.current,
-        5,
-        delta,
-      );
-
-      //we will check whether we have reached the target
-      if (
-        Math.abs(targetRotation.current - islandRef.current.rotation.y) < 0.005
-      ) {
-        //set the exact target roataion
-        islandRef.current.rotation.y = targetRotation.current;
-
-        //when we reach to the stage point reveal the content
-        setCurrentStage(targetStage.current);
-
-        //stop the snapping
-        setIsSnapping(false);
-        //reset the target values
-        targetStage.current = null;
-        targetRotation.current = null;
-      }
-      return;
-    }
-
-    //if the arrow key is being pressed
-    if (direction != 0) {
-      islandRef.current.rotation.y += direction * 0.75 * delta;
-    }
-
-    //if not rotating, apply damping to slowdown the rotation to make it smoothly
-    else if (!isRotating) {
-      //applying the damping the factor and to make it consistent on all the devices
+    if (direction !== 0) {
+      lastDirection.current = direction;
+      rotationSpeed.current = direction * keyboardRotationSpeed;
+      islandRef.current.rotation.y += rotationSpeed.current * delta * 60;
+    } else if (!isDragging.current && !isRotating) {
       rotationSpeed.current *= Math.pow(dampingFactor, delta * 60);
-      //when the speed is too slow just make it stop
       if (Math.abs(rotationSpeed.current) < 0.001) {
         rotationSpeed.current = 0;
       }
-      //storing the current rotation speed in island ref and to make it consistent on all devices
       islandRef.current.rotation.y += rotationSpeed.current * delta * 60;
     }
 
     const rotation = islandRef.current.rotation.y;
-
     const normalizedRotation =
       ((rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const matchingStage =
+      stages.find(
+        ({ min, max }) =>
+          normalizedRotation >= min && normalizedRotation <= max,
+      )?.stage ?? null;
 
-    //so checkpoint can be detect
-    // so when we are rotating it can detect if it is less than the maximum point of the stage and greater than the minimum point of the stage
-    const checkpoint = checkpoints.find(
-      (point) =>
-        normalizedRotation >= point.min && normalizedRotation <= point.max,
-    );
-    if (!checkpoint) {
-      checkpointTriggered.current = false;
-    }
-
-    if (
-      checkpoint && //run when the island is inside the checkpoint
-      !checkpointTriggered.current && //checpoint dont trigger again
-      hasInteracted.current && //dont aoutomatically snap when the website load for the first time
-      !isRotating && // user has stopped rotaing the island
-      direction === 0 // neither arrow keys are pressed
-    ) {
-      const difference = Math.atan2(
-        Math.sin(checkpoint.target - normalizedRotation),
-        Math.cos(checkpoint.target - normalizedRotation),
-      );
-
-      //so it will always follow the shortest distance for snapping
-      targetRotation.current = rotation + difference;
-      targetStage.current = checkpoint.stage;
-
-      //then triggered the checkpoint
-      checkpointTriggered.current = true;
-
-      //then reset the value
-      rotationSpeed.current = 0;
-      keys.current.left = false;
-      keys.current.right = false;
-
-      setisRotating(false);
-      setIsSnapping(true);
+    if (currentStage !== matchingStage) {
+      setCurrentStage(matchingStage);
     }
   });
 
@@ -329,4 +196,5 @@ const Island = ({
     </a.group>
   );
 };
+
 export default Island;
