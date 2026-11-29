@@ -1,48 +1,65 @@
-import React from "react";
 import { Link } from "react-router-dom";
+
 import { arrow } from "../assets/icons";
 
-const InfoBox = ({ text, link, btnText }) => (
-  <div className="info-box">
-    <p className="font-medium sm:text-xl text-center">{text}</p>
-    <Link className="neo-brutalism-white neo-btn" to={link}>
-      {btnText}
-      <img src={arrow} className="w-4 h-4 object-contain" />
-    </Link>
-  </div>
-);
-const renderContent = {
-  1: (
-    <h1 className="sm:text-xl sm:leading-snug text-center neo-brutalism-blue py-4 px-8 text-white mx-5">
-      Hi, I am <span className="font-semibold">Hassan</span>👋 <br />
-      An aspiring full stack developer from Pakistan
-    </h1>
-  ),
-  2: (
-    <InfoBox
-      text="A developer passionate about learning, creating, and exploring technology."
-      link="/about"
-      btnText="About Me"
-    />
-  ),
-  3: (
-    <InfoBox
-      text= "Every project is a new experiment, a new challenge, and something new to discover."
-      link="/Projects"
-      btnText="Visit My portfolio"
-    />
-  ),
-  4: (
-    <InfoBox
-      text="Always open to new ideas, interesting conversations, and creative collaborations."
-      link="/Contact"
-      btnText="Lets Talk"
-    />
-  ),
+const HomeInfo = ({ currentStage }) => {
+  if (currentStage === 1)
+    return (
+      <h1 className='sm:text-xl sm:leading-snug text-center neo-brutalism-blue py-4 px-8 text-white mx-5'>
+        Hi, I'm
+        <span className='font-semibold mx-2 text-white'>Hassan</span>
+        👋
+        <br />
+        A full Stack developer from Pakistan
+      </h1>
+    );
+
+  if (currentStage === 2) {
+    return (
+      <div className='info-box'>
+        <p className='font-medium sm:text-xl text-center'>
+          learning from very young age <br /> and picked up many skills along the way
+        </p>
+
+        <Link to='/about' className='neo-brutalism-white neo-btn'>
+          Learn more
+          <img src={arrow} alt='arrow' className='w-4 h-4 object-contain' />
+        </Link>
+      </div>
+    );
+  }
+
+  if (currentStage === 3) {
+    return (
+      <div className='info-box'>
+        <p className='font-medium text-center sm:text-xl'>
+          trying to build creative project along my journey <br /> Curious about the impact?
+        </p>
+
+        <Link to='/projects' className='neo-brutalism-white neo-btn'>
+          Visit my portfolio
+          <img src={arrow} alt='arrow' className='w-4 h-4 object-contain' />
+        </Link>
+      </div>
+    );
+  }
+
+  if (currentStage === 4) {
+    return (
+      <div className='info-box'>
+      <p className='font-medium sm:text-xl text-center'>
+        Need a project done or looking for a dev? <br/> I'm just a few keystrokes away
+      </p>
+
+      <Link to='/contact' className='neo-brutalism-white neo-btn'>
+        Let's talk
+        <img src={arrow} alt='arrow' className='w-4 h-4 object-contain' />
+      </Link>
+    </div>
+    );
+  }
+
+  return null;
 };
 
-const Homeinfo = ({ currentStage }) => {
-  return renderContent[currentStage] || null;
-};
-
-export default Homeinfo;
+export default HomeInfo;
