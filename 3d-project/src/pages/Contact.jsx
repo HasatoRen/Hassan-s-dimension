@@ -7,7 +7,7 @@ import { Canvas } from "@react-three/fiber";
 import Fox from "../models/Fox";
 import Loader from "../components/Loader";
 import { Const } from "three/src/nodes/core/VarNode.js";
-import useAlert from "../hooks/usealert";
+import useAlert from "../hooks/useAlert";
 import Alert from "../components/Alert";
 
 const Contact = () => {
